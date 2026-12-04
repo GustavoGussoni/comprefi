@@ -13,7 +13,7 @@ import ImageLoader from "../components/ImageLoader";
 import ZoomableLightbox from "../components/ZoomableLightbox";
 import CompreFiClubBanner from "../components/CompreFiClubBanner";
 import UsedStockCatalog from "../components/used-stock/UsedStockCatalog";
-import { useCatalogPrices, mergePricing } from "../hooks/useCatalogPrices";
+import { useCatalogPrices } from "../hooks/useCatalogPrices";
 import { sellableCatalogProduct } from "../lib/sellableCatalogProduct";
 
 // ============================================
@@ -119,7 +119,7 @@ const CatalogCategoryPage: React.FC<{ categorySlug: string }> = ({
   categorySlug,
 }) => {
   const config = categorySlug ? getCategoryBySlug(categorySlug) : undefined;
-  const { pricingBySlug, activeProductsBySlug, inactiveSlugs, loading, error } =
+  const { activeProductsBySlug, loading, error } =
     useCatalogPrices(categorySlug);
   const seo = seoBySlug[categorySlug];
   // Estado para pagamento (flat products)
@@ -204,20 +204,14 @@ const CatalogCategoryPage: React.FC<{ categorySlug: string }> = ({
     </div>
   );
 
-  // MacBooks respeitam a disponibilidade e as variantes vendáveis da API.
+  // Todo produto agrupado depende de disponibilidade e preço válidos na API.
   const visibleGroupedProducts = (
     products: GroupedProduct[],
   ): GroupedProduct[] =>
     products
       .map((product) => {
-        if (categorySlug === "macbooks" || product.requiresCatalogAvailability) {
-          if (loading || error) return null;
-          return sellableCatalogProduct(product, activeProductsBySlug[product.slug]);
-        }
-        if (inactiveSlugs.has(product.slug)) return null;
-        return pricingBySlug[product.slug]
-          ? { ...product, pricing: mergePricing(product.pricing, pricingBySlug[product.slug]) }
-          : product;
+        if (loading || error) return null;
+        return sellableCatalogProduct(product, activeProductsBySlug[product.slug]);
       })
       .filter((product): product is GroupedProduct => product !== null);
 
@@ -251,11 +245,11 @@ const CatalogCategoryPage: React.FC<{ categorySlug: string }> = ({
 
         {/* Conteúdo por tipo */}
 
-        {categorySlug === "macbooks" && (loading || error) ? (
+        {config.type === "grouped" && (loading || error) ? (
           <p role="status" className="py-12 text-center text-gray-300">
             {loading
-              ? "Consultando a disponibilidade dos MacBooks..."
-              : "Não foi possível consultar os MacBooks agora. Tente novamente em instantes."}
+              ? "Consultando a disponibilidade dos produtos..."
+              : "Não foi possível consultar os produtos agora. Tente novamente em instantes."}
           </p>
         ) : (
           <>
