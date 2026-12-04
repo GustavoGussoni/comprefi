@@ -282,13 +282,15 @@ const GroupedProductCard: React.FC<{ product: GroupedProduct }> = ({
   // Determinar o slug da categoria para a URL
   const categorySlug = product.category.toLowerCase().replace(/\s+/g, "-");
 
+  const isWatchCard = categorySlug === "apple-watch";
+
   return (
     <div
-      className={`bg-gray-900 rounded-lg overflow-hidden border transition-all duration-300 hover:shadow-lg hover:shadow-black/20 ${
+      className={`bg-gray-900 rounded-lg overflow-hidden border transition-all duration-300 hover:shadow-lg hover:shadow-black/20 ${isWatchCard ? "watch-product-card" : ""} ${
         isUnavailable ? "border-gray-700 opacity-75" : "border-gray-800"
       }`}
     >
-      <div className="p-4">
+      <div className={`p-4 ${isWatchCard ? "watch-product-card-content" : ""}`}>
         {/* Imagem do produto */}
         {displayImage && (
           <Link
@@ -311,75 +313,80 @@ const GroupedProductCard: React.FC<{ product: GroupedProduct }> = ({
             </div>
           </Link>
         )}
+        {isWatchCard && !displayImage && <div aria-hidden="true" />}
 
         {/* Info */}
         <Link
           to={`/produto/${categorySlug}/${product.slug}?storage=${encodeURIComponent(currentStorage)}&color=${encodeURIComponent(currentColor?.name || "")}`}
           className="block"
         >
-          <h3 className="text-lg font-bold mb-1 text-white min-h-[56px] flex items-start">
+          <h3 className={`text-lg font-bold mb-1 text-white flex items-start ${isWatchCard ? "sm:min-h-[56px]" : "min-h-[56px]"}`}>
             {product.model}
           </h3>
         </Link>
 
         {/* Seletor de cor */}
-        {watch ? (
-          <WatchColorSelector
-            product={product}
-            storage={currentStorage}
-            selected={watch}
-            compact
-            onChange={(next) => {
-              setWatchColor(next.color);
-              setSelectionNotice(watch.band.id !== next.band.id && watch.case.id !== next.case.id
-                ? watchAdjustmentNotice(watch, next) : "");
-            }}
-          />
-        ) : availableColors.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="text-gray-400 text-xs">Cor:</span>
-            <div className="flex flex-wrap gap-1.5">
-              {availableColors.map((color, idx) => (
-                <button
-                  key={color.name}
-                  title={color.name}
-                  aria-label={`Selecionar ${color.name}`}
-                  aria-pressed={idx === safeColorIndex}
-                  className={`w-6 h-6 rounded-full border-2 transition-all ${
-                    idx === safeColorIndex
-                      ? "border-[#ff6100] scale-110"
-                      : "border-gray-600 hover:border-gray-400"
-                  }`}
-                  style={{ backgroundColor: color.hex }}
-                  onClick={() => setSelectedColor(idx)}
-                />
-              ))}
+        <div className={isWatchCard ? "watch-product-card-colors" : undefined}>
+          {watch ? (
+            <WatchColorSelector
+              product={product}
+              storage={currentStorage}
+              selected={watch}
+              compact
+              onChange={(next) => {
+                setWatchColor(next.color);
+                setSelectionNotice(watch.band.id !== next.band.id && watch.case.id !== next.case.id
+                  ? watchAdjustmentNotice(watch, next) : "");
+              }}
+            />
+          ) : availableColors.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <span className="text-gray-400 text-xs">Cor:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {availableColors.map((color, idx) => (
+                  <button
+                    key={color.name}
+                    title={color.name}
+                    aria-label={`Selecionar ${color.name}`}
+                    aria-pressed={idx === safeColorIndex}
+                    className={`w-6 h-6 rounded-full border-2 transition-all ${
+                      idx === safeColorIndex
+                        ? "border-[#ff6100] scale-110"
+                        : "border-gray-600 hover:border-gray-400"
+                    }`}
+                    style={{ backgroundColor: color.hex }}
+                    onClick={() => setSelectedColor(idx)}
+                  />
+                ))}
+              </div>
+              {currentColor && (
+                <span className="text-gray-300 text-xs ml-1 break-words">
+                  {currentColor.name}
+                </span>
+              )}
             </div>
-            {currentColor && (
-              <span className="text-gray-300 text-xs ml-1 break-words">
-                {currentColor.name}
-              </span>
-            )}
-          </div>
-        )}
+          )}
+        </div>
 
         {/* Seletor de storage */}
-        <div className="flex gap-1 mb-3">
-          {product.storages.map((storage, idx) => (
-            <button
-              key={storage}
-              className={`flex-1 py-1 rounded-md text-xs transition-colors ${
-                idx === safeStorageIndex
-                  ? "bg-[#ff6100] text-white"
-                  : "bg-gray-800 text-gray-300 hover:bg-gray-700"
-              }`}
-              onClick={() => handleStorageChange(idx)}
-            >
-              {storage}
-            </button>
-          ))}
+        <div>
+          <div className="flex gap-1 mb-3">
+            {product.storages.map((storage, idx) => (
+              <button
+                key={storage}
+                className={`flex-1 py-1 rounded-md text-xs transition-colors ${
+                  idx === safeStorageIndex
+                    ? "bg-[#ff6100] text-white"
+                    : "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                }`}
+                onClick={() => handleStorageChange(idx)}
+              >
+                {storage}
+              </button>
+            ))}
+          </div>
+          {selectionNotice && <p className="text-xs text-gray-300 mb-3" role="status">{selectionNotice}</p>}
         </div>
-        {selectionNotice && <p className="text-xs text-gray-300 mb-3" role="status">{selectionNotice}</p>}
 
         {/* Preço ou Indisponível */}
         <div className="flex flex-col mb-2">
@@ -410,58 +417,60 @@ const GroupedProductCard: React.FC<{ product: GroupedProduct }> = ({
         {/* Detalhes */}
         <div className="text-xs text-gray-400 mb-2">{product.details}</div>
 
-        {/* Garantia */}
-        <div className="flex justify-between items-center mb-3">
-          <span className="text-gray-300 text-xs">1 ano garantia</span>
-          <div className="bg-gray-800 px-2 py-1 rounded text-xs text-white">
-            Novo
-          </div>
-        </div>
-
-        {/* Pagamento ou Avise-me */}
-        {isUnavailable ? (
-          <button
-            className="w-full bg-gray-700 hover:bg-gray-600 text-white py-1.5 text-sm rounded-md transition-colors flex items-center justify-center"
-            onClick={handleBuy}
-          >
-            <Bell size={16} className="mr-1" />
-            Avise-me quando chegar
-          </button>
-        ) : (
-          <>
-            <div className="flex space-x-1 mb-2">
-              <button
-                className={`flex-1 py-1 rounded-md text-xs transition-colors ${
-                  paymentMethod === "pix"
-                    ? "bg-[#ff610061] text-white"
-                    : "bg-gray-800 text-gray-300"
-                }`}
-                onClick={() => setPaymentMethod("pix")}
-              >
-                PIX
-              </button>
-              <button
-                className={`flex-1 py-1 rounded-md text-xs transition-colors ${
-                  paymentMethod === "card"
-                    ? "bg-[#ff610061] text-white"
-                    : "bg-gray-800 text-gray-300"
-                }`}
-                onClick={() => setPaymentMethod("card")}
-              >
-                Cartão
-              </button>
+        <div className={isWatchCard ? "watch-product-card-footer" : undefined}>
+          {/* Garantia */}
+          <div className="flex justify-between items-center mb-3">
+            <span className="text-gray-300 text-xs">1 ano garantia</span>
+            <div className="bg-gray-800 px-2 py-1 rounded text-xs text-white">
+              Novo
             </div>
+          </div>
 
-            {/* Botão comprar */}
+          {/* Pagamento ou Avise-me */}
+          {isUnavailable ? (
             <button
-              className="w-full bg-[#ff6100] hover:bg-[#e55a00] text-white py-1.5 text-sm rounded-md transition-colors flex items-center justify-center"
+              className="w-full bg-gray-700 hover:bg-gray-600 text-white py-1.5 text-sm rounded-md transition-colors flex items-center justify-center"
               onClick={handleBuy}
             >
-              <Phone size={16} className="mr-1" />
-              Comprar
+              <Bell size={16} className="mr-1" />
+              Avise-me quando chegar
             </button>
-          </>
-        )}
+          ) : (
+            <>
+              <div className="flex space-x-1 mb-2">
+                <button
+                  className={`flex-1 py-1 rounded-md text-xs transition-colors ${
+                    paymentMethod === "pix"
+                      ? "bg-[#ff610061] text-white"
+                      : "bg-gray-800 text-gray-300"
+                  }`}
+                  onClick={() => setPaymentMethod("pix")}
+                >
+                  PIX
+                </button>
+                <button
+                  className={`flex-1 py-1 rounded-md text-xs transition-colors ${
+                    paymentMethod === "card"
+                      ? "bg-[#ff610061] text-white"
+                      : "bg-gray-800 text-gray-300"
+                  }`}
+                  onClick={() => setPaymentMethod("card")}
+                >
+                  Cartão
+                </button>
+              </div>
+
+              {/* Botão comprar */}
+              <button
+                className="w-full bg-[#ff6100] hover:bg-[#e55a00] text-white py-1.5 text-sm rounded-md transition-colors flex items-center justify-center"
+                onClick={handleBuy}
+              >
+                <Phone size={16} className="mr-1" />
+                Comprar
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
