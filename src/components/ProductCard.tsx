@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { Phone, Bell } from "lucide-react";
 import ImageLoader from "./ImageLoader";
 import { resolveCatalogImages } from "../lib/catalogImages";
+import WatchColorSelector from "./WatchColorSelector";
+import { getWatchCombination, selectWatchCombination, watchAdjustmentNotice } from "../lib/watchSelection";
 import {
   FlatProduct,
   GroupedProduct,
@@ -200,6 +202,8 @@ const GroupedProductCard: React.FC<{ product: GroupedProduct }> = ({
   const [selectedColor, setSelectedColor] = useState(0);
   const [selectedStorage, setSelectedStorage] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<"pix" | "card">("pix");
+  const [watchColor, setWatchColor] = useState(product.colors[0]?.name || "");
+  const [selectionNotice, setSelectionNotice] = useState("");
 
   const safeStorageIndex =
     selectedStorage < product.storages.length ? selectedStorage : 0;
@@ -215,7 +219,10 @@ const GroupedProductCard: React.FC<{ product: GroupedProduct }> = ({
   // Garantir que selectedColor não ultrapasse o limite
   const safeColorIndex =
     selectedColor >= availableColors.length ? 0 : selectedColor;
-  const currentColor = availableColors[safeColorIndex];
+  const watch = selectWatchCombination(product, currentStorage, watchColor);
+  const currentColor = watch
+    ? product.colors.find((color) => color.name === watch.color)
+    : availableColors[safeColorIndex];
 
   // Determinar a imagem: imageByStorage tem prioridade sobre a cor
   const displayImage =
@@ -233,6 +240,12 @@ const GroupedProductCard: React.FC<{ product: GroupedProduct }> = ({
   const handleStorageChange = (idx: number) => {
     setSelectedStorage(idx);
     const newStorage = product.storages[idx];
+    if (getWatchCombination(product.slug, currentColor?.name || "")) {
+      const next = selectWatchCombination(product, newStorage, currentColor?.name || "");
+      if (next) setWatchColor(next.color);
+      setSelectionNotice(watchAdjustmentNotice(watch, next));
+      return;
+    }
     if (product.colorsByStorage) {
       const newAvailable = product.colors.filter((c) =>
         product.colorsByStorage![newStorage]?.includes(c.name),
@@ -310,7 +323,19 @@ const GroupedProductCard: React.FC<{ product: GroupedProduct }> = ({
         </Link>
 
         {/* Seletor de cor */}
-        {availableColors.length > 0 && (
+        {watch ? (
+          <WatchColorSelector
+            product={product}
+            storage={currentStorage}
+            selected={watch}
+            compact
+            onChange={(next) => {
+              setWatchColor(next.color);
+              setSelectionNotice(watch.band.id !== next.band.id && watch.case.id !== next.case.id
+                ? watchAdjustmentNotice(watch, next) : "");
+            }}
+          />
+        ) : availableColors.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <span className="text-gray-400 text-xs">Cor:</span>
             <div className="flex flex-wrap gap-1.5">
@@ -354,6 +379,7 @@ const GroupedProductCard: React.FC<{ product: GroupedProduct }> = ({
             </button>
           ))}
         </div>
+        {selectionNotice && <p className="text-xs text-gray-300 mb-3" role="status">{selectionNotice}</p>}
 
         {/* Preço ou Indisponível */}
         <div className="flex flex-col mb-2">
