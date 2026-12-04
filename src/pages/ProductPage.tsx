@@ -4,7 +4,7 @@ import {
   findFlatProductById,
   findGroupedProductBySlug,
 } from "../data/categories";
-import { useCatalogPrices, mergePricing } from "../hooks/useCatalogPrices";
+import { useCatalogPrices } from "../hooks/useCatalogPrices";
 import { sellableCatalogProduct } from "../lib/sellableCatalogProduct";
 import { normalizeCatalogLaunchSearch } from "../lib/catalogLaunchUrl";
 
@@ -12,25 +12,13 @@ const ProductPage: React.FC = () => {
   const { category, id } = useParams<{ category: string; id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { pricingBySlug, activeProductsBySlug, loading, error } =
+  const { activeProductsBySlug, loading, error } =
     useCatalogPrices(category || "", {
       enabled: category !== "iphones-seminovos",
     });
 
   if (category === "iphones-seminovos") {
     return <Navigate to="/iphones-seminovos" replace />;
-  }
-
-  if (category === "macbooks" && (loading || error)) {
-    return (
-      <div className="min-h-screen bg-black flex items-center justify-center px-4">
-        <p role="status" className="text-center text-gray-300">
-          {loading
-            ? "Consultando a disponibilidade do MacBook..."
-            : "Não foi possível consultar este MacBook agora. Tente novamente em instantes."}
-        </p>
-      </div>
-    );
   }
 
   if (!category || !id) {
@@ -67,36 +55,21 @@ const ProductPage: React.FC = () => {
     if (search !== location.search) {
       return <Navigate to={{ pathname: location.pathname, search, hash: location.hash }} replace />;
     }
-    if (category === "macbooks" || groupedResult.product.requiresCatalogAvailability) {
-      if (loading || error) {
-        return (
-          <div className="min-h-screen bg-black flex items-center justify-center px-4">
-            <p role="status" className="text-center text-gray-300">
-              {loading ? "Consultando a disponibilidade do produto..." :
-                "Não foi possível consultar este produto agora. Tente novamente em instantes."}
-            </p>
-          </div>
-        );
-      }
-      const product = sellableCatalogProduct(
-        groupedResult.product,
-        activeProductsBySlug[groupedResult.product.slug],
+    if (loading || error) {
+      return (
+        <div className="min-h-screen bg-black flex items-center justify-center px-4">
+          <p role="status" className="text-center text-gray-300">
+            {loading ? "Consultando a disponibilidade do produto..." :
+              "Não foi possível consultar este produto agora. Tente novamente em instantes."}
+          </p>
+        </div>
       );
-      if (product) return <ProductDetail product={product} />;
-    } else {
-      // Mesclar preços do backend (se disponíveis)
-      const mergedProduct = pricingBySlug[groupedResult.product.slug]
-        ? {
-            ...groupedResult.product,
-            pricing: mergePricing(
-              groupedResult.product.pricing,
-              pricingBySlug[groupedResult.product.slug],
-            ),
-          }
-        : groupedResult.product;
-
-      return <ProductDetail product={mergedProduct} />;
     }
+    const product = sellableCatalogProduct(
+      groupedResult.product,
+      activeProductsBySlug[groupedResult.product.slug],
+    );
+    if (product) return <ProductDetail product={product} />;
   }
 
   // Produto não encontrado

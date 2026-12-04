@@ -7,6 +7,8 @@ import FAQ from "./FAQ";
 import WhyChooseSection from "./WhyChooseCompreFi";
 import ZoomableLightbox from "./ZoomableLightbox";
 import { resolveCatalogGallery } from "../lib/catalogImages";
+import WatchColorSelector from "./WatchColorSelector";
+import { getWatchCombination, selectWatchCombination, watchAdjustmentNotice } from "../lib/watchSelection";
 import {
   FlatProduct,
   GroupedProduct,
@@ -403,8 +405,12 @@ const GroupedProductView: React.FC<{ product: GroupedProduct }> = ({
   const [selectedStorage, setSelectedStorage] = useState(initialStorage);
   const [selectedColor, setSelectedColor] = useState(initialColor);
   const [paymentMethod, setPaymentMethod] = useState<"pix" | "card">("pix");
-  const effectiveStorage = product.storages.includes(selectedStorage)
-    ? selectedStorage
+  const [selectionNotice, setSelectionNotice] = useState("");
+  const hasWatchDimensions = !!getWatchCombination(product.slug, product.colors[0]?.name || "");
+  // Nos Watches, a URL é também a seleção atual (inclusive ao voltar no navegador).
+  const requestedStorage = hasWatchDimensions ? searchParams.get("storage") || initialStorage : selectedStorage;
+  const effectiveStorage = product.storages.includes(requestedStorage)
+    ? requestedStorage
     : product.storages[0];
 
   // Cores disponíveis para o storage selecionado
@@ -413,9 +419,10 @@ const GroupedProductView: React.FC<{ product: GroupedProduct }> = ({
       product.colors.map((c) => c.name)
     : product.colors.map((c) => c.name);
 
-  const effectiveColor = availableColors.includes(selectedColor)
+  const watch = hasWatchDimensions ? selectWatchCombination(product, effectiveStorage, searchParams.get("color") || initialColor) : null;
+  const effectiveColor = watch?.color || (availableColors.includes(selectedColor)
     ? selectedColor
-    : availableColors[0];
+    : availableColors[0]);
 
   const colorData =
     product.colors.find((c) => c.name === effectiveColor) || product.colors[0];
@@ -431,11 +438,39 @@ const GroupedProductView: React.FC<{ product: GroupedProduct }> = ({
 
   // Atualizar query params
   useEffect(() => {
-    setSearchParams(
-      { storage: effectiveStorage, color: effectiveColor },
-      { replace: true },
-    );
-  }, [effectiveStorage, effectiveColor, setSearchParams]);
+    if (searchParams.get("storage") === effectiveStorage && searchParams.get("color") === effectiveColor) return;
+    if (hasWatchDimensions) {
+      const requestedColor = searchParams.get("color");
+      const previous = getWatchCombination(product.slug, requestedColor || "");
+      const current = getWatchCombination(product.slug, effectiveColor);
+      const adjustment = watchAdjustmentNotice(previous, current);
+      const invalidColor = requestedColor && !previous;
+      const storageAdjusted = searchParams.has("storage") && searchParams.get("storage") !== effectiveStorage;
+      const notice = [
+        adjustment || (invalidColor ? "A combinação do link está indisponível. Confira a opção selecionada." : ""),
+        storageAdjusted ? `Tamanho ajustado para ${effectiveStorage}, disponível no catálogo.` : "",
+      ].filter(Boolean).join(" ");
+      if (notice) setSelectionNotice(notice);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.set("storage", effectiveStorage);
+    next.set("color", effectiveColor);
+    setSearchParams(next, { replace: true });
+  }, [effectiveStorage, effectiveColor, hasWatchDimensions, product.slug, searchParams, setSearchParams]);
+
+  const handleStorageChange = (storage: string) => {
+    if (!hasWatchDimensions) {
+      setSelectedStorage(storage);
+      return;
+    }
+    const next = selectWatchCombination(product, storage, effectiveColor);
+    if (!next) return;
+    setSelectionNotice(watchAdjustmentNotice(watch, next));
+    const params = new URLSearchParams(searchParams);
+    params.set("storage", storage);
+    params.set("color", next.color);
+    setSearchParams(params, { replace: true });
+  };
 
   const handleBuy = () => {
     if (!price) return;
@@ -482,7 +517,21 @@ const GroupedProductView: React.FC<{ product: GroupedProduct }> = ({
             </p>
 
             {/* Seletor de Cor */}
-            <div className="mb-6">
+            {watch ? (
+              <WatchColorSelector
+                product={product}
+                storage={effectiveStorage}
+                selected={watch}
+                onChange={(next) => {
+                  setSelectionNotice(watch.band.id !== next.band.id && watch.case.id !== next.case.id
+                    ? watchAdjustmentNotice(watch, next) : "");
+                  const params = new URLSearchParams(searchParams);
+                  params.set("storage", effectiveStorage);
+                  params.set("color", next.color);
+                  setSearchParams(params, { replace: true });
+                }}
+              />
+            ) : <div className="mb-6">
               <h3 className="text-sm font-medium text-gray-400 mb-2">Cor</h3>
               <div className="flex gap-3 flex-wrap">
                 {product.colors.map((color) => {
@@ -520,7 +569,7 @@ const GroupedProductView: React.FC<{ product: GroupedProduct }> = ({
                   );
                 })}
               </div>
-            </div>
+            </div>}
 
             {/* Seletor de Storage */}
             {product.storages.length > 1 && (
@@ -532,7 +581,7 @@ const GroupedProductView: React.FC<{ product: GroupedProduct }> = ({
                   {product.storages.map((storage) => (
                     <button
                       key={storage}
-                      onClick={() => setSelectedStorage(storage)}
+                      onClick={() => handleStorageChange(storage)}
                       className={`px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all ${
                         effectiveStorage === storage
                           ? "border-[#ff6100] bg-[#ff610015] text-white"
@@ -545,6 +594,7 @@ const GroupedProductView: React.FC<{ product: GroupedProduct }> = ({
                 </div>
               </div>
             )}
+            {selectionNotice && <p className="text-sm text-gray-300 mb-6" role="status">{selectionNotice}</p>}
 
             {/* Bateria */}
             {product.battery && (

@@ -1,10 +1,9 @@
 /**
- * Hook para buscar preços atualizados do backend em background.
+ * Hook para consultar preços e disponibilidade do catálogo central.
  *
- * O frontend continua usando os dados locais (imports) como fonte primária.
- * Este hook faz fetch dos preços do backend e sobrescreve o PricingMap
- * dos produtos, garantindo que os preços estejam sempre atualizados
- * sem precisar de novo deploy.
+ * Produtos agrupados devem aguardar a consulta e usar sellableCatalogProduct;
+ * dados locais fornecem imagens/metadados, nunca fallback de oferta em loading,
+ * erro ou ausência de grupo/variante ativa e precificada na API.
  */
 import { useEffect, useState } from "react";
 import type { PricingMap, VariantPricing } from "../types/product";
@@ -33,7 +32,7 @@ interface CatalogPricesResult {
   inactiveSlugs: Set<string>;
   /** Se está carregando */
   loading: boolean;
-  /** Se houve erro (frontend continua com dados locais) */
+  /** Se houve erro (produtos agrupados não devem exibir ofertas locais) */
   error: boolean;
 }
 
@@ -94,7 +93,7 @@ export function useCatalogPrices(
         setInactiveSlugs(newInactive);
         setError(false);
       } catch (err) {
-        // Falha silenciosa — frontend continua com dados locais
+        // Consumidores agrupados bloqueiam ofertas enquanto houver erro.
         console.warn(
           "[CompreFi] Não foi possível atualizar preços do backend:",
           err,
